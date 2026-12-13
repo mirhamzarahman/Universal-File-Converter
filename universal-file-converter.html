@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Universal File Converter</title>
+<meta name="claude:search" content="A private, in-browser file converter. Drop images, PDFs, text files or zips, pick an output, and convert: image formats, images to PDF, merge/split/rotate/watermark PDFs, resize, grayscale, compress, zip and unzip. Minimal glass look with light and dark themes, like Linear or Raycast utilities.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#f4f5f9;--surf:rgba(255,255,255,.72);--surf2:#fff;--ink:#14161f;--mute:#6b7083;--line:rgba(20,22,31,.09);--acc:#5b5bf0;--acc2:#8a6cf6;--ok:#16a870;--bad:#e04860;--sh:0 8px 30px rgba(30,30,70,.08);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1017;--surf:rgba(30,32,46,.7);--surf2:#1a1c2a;--ink:#eceef7;--mute:#9095ab;--line:rgba(255,255,255,.09);--acc:#7c7cff;--acc2:#a58bff;--sh:0 8px 30px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1017;--surf:rgba(30,32,46,.7);--surf2:#1a1c2a;--ink:#eceef7;--mute:#9095ab;--line:rgba(255,255,255,.09);--acc:#7c7cff;--acc2:#a58bff;--sh:0 8px 30px rgba(0,0,0,.35);color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:radial-gradient(900px 500px at 80% -10%,color-mix(in srgb,var(--acc) 16%,transparent),transparent),var(--bg);color:var(--ink);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{padding:22px 14px;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;background:var(--surf);backdrop-filter:blur(18px)}
+.logo{font-weight:700;font-size:16px;padding:4px 10px 18px;display:flex;gap:10px;align-items:center}
+.logo i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:inline-block}
+nav button{all:unset;display:flex;width:100%;padding:9px 12px;border-radius:10px;cursor:pointer;color:var(--mute);font-weight:500;gap:8px}
+nav button:hover{background:var(--line)}nav button.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+nav button:focus-visible,.btn:focus-visible,.chip:focus-visible,.drop:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{padding:22px clamp(16px,4vw,48px) 60px;max-width:960px;width:100%;margin:0 auto}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:26px}
+.top input[type=search]{flex:1;padding:11px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font:inherit}
+.ic{all:unset;cursor:pointer;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surf);border:1px solid var(--line)}
+.ic:focus-visible{outline:2px solid var(--acc)}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}.sub{color:var(--mute);margin:0 0 22px}
+.drop{border:2px dashed color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:24px;padding:56px 20px;text-align:center;background:var(--surf);backdrop-filter:blur(14px);box-shadow:var(--sh);cursor:pointer;transition:transform .2s,border-color .2s,background .2s}
+.drop.over{transform:scale(1.015);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--surf))}
+.drop b{font-size:22px;display:block;margin-bottom:6px}.drop span{color:var(--mute)}
+.fmts{margin-top:14px;font-size:13px;color:var(--mute)}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--sh);margin-top:20px;backdrop-filter:blur(14px)}
+.card h2{font-size:15px;margin:0 0 12px}
+.files{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.file{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--surf2);border:1px solid var(--line);align-items:center}
+.file img{width:34px;height:34px;object-fit:cover;border-radius:8px;margin-right:10px}
+.file div{display:flex;align-items:center;min-width:0}.file em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file small{color:var(--mute);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surf2);font-weight:500;font-size:14px;transition:all .15s}
+.chip:hover{border-color:var(--acc)}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.opt{margin-top:14px;display:flex;gap:10px;align-items:center;color:var(--mute)}
+.opt input{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surf2);color:var(--ink);font:inherit;width:200px;max-width:100%}
+.btn{all:unset;cursor:pointer;display:block;text-align:center;width:100%;margin-top:18px;padding:15px;border-radius:16px;font-weight:600;font-size:16px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 35%,transparent);box-sizing:border-box}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.ghost{background:var(--surf2);color:var(--ink);border:1px solid var(--line);box-shadow:none;width:auto;display:inline-block;padding:9px 16px;margin:0 8px 0 0;font-size:14px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .25s}
+.msg{margin-top:12px;font-weight:500}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.tick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ok);color:#fff;margin-right:8px;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
+.empty{color:var(--mute);padding:6px 0}.hide{display:none!important}
+.set label{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:14px}
+@media (max-width:760px){.app{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}nav{display:flex;overflow-x:auto;gap:4px}nav button{white-space:nowrap;width:auto}.logo{padding-bottom:8px}.drop{padding:40px 14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside><div class="logo"><i></i>Universal Converter</div>
+<nav id="nav"></nav></aside>
+<main>
+<div class="top"><input type="search" id="q" placeholder="Search conversions, like “merge” or “PNG”" aria-label="Search conversions"><button class="ic" id="theme" aria-label="Toggle theme" title="Toggle theme">◐</button></div>
+<section id="v-home">
+<h1 id="title">Convert anything, privately</h1>
+<p class="sub" id="subt">Files never leave your device. Drop them in and pick an output.</p>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop files here or browse"><b>Drop files here</b><span>or <u>browse files</u></span>
+<div class="fmts">Images (PNG, JPG, WEBP, BMP, GIF, SVG) · PDF · TXT · ZIP</div></div>
+<input type="file" id="pick" multiple hidden>
+<div class="card hide" id="work">
+<h2>Your files</h2><div class="files" id="files"></div>
+<h2 style="margin-top:16px">Convert to</h2><div class="chips" id="acts"></div>
+<div class="opt hide" id="optw"><label id="optl" for="opt"></label><input id="opt"></div>
+<button class="btn" id="go" disabled>Convert</button>
+<div id="prog" class="hide"><div class="bar"><i id="barfill"></i></div><small id="plabel" style="color:var(--mute)"></small></div>
+<div class="msg" id="msg" role="status"></div>
+<div id="result"></div>
+</div>
+<div class="card" id="quick"><h2>Quick convert</h2><div class="chips" id="qc"></div></div>
+<div class="card" id="recentc"><h2>Recent files</h2><div id="recent" class="empty">Nothing yet. Drop a file to begin.</div></div>
+</section>
+<section id="v-hist" class="hide"><h1>History</h1><p class="sub">Conversions from this browser.</p>
+<div class="card"><table><thead><tr><th>File</th><th>Action</th><th>Time</th></tr></thead><tbody id="hist"></tbody></table><div id="histe" class="empty">No conversions yet.</div></div></section>
+<section id="v-set" class="hide"><h1>Settings</h1><p class="sub">Saved in this browser only.</p>
+<div class="card set">
+<label>Image quality <span><input type="range" id="qual" min="30" max="100" value="85"> <b id="qv">85</b></span></label>
+<label>Theme <span><button class="chip" id="theme2">Switch light/dark</button></span></label>
+<label>Clear history <span><button class="chip" id="clr">Clear</button></span></label>
+</div>
+<p class="sub" style="margin-top:16px">Not in this web version: Word, PowerPoint and Excel conversions, OCR, and password tools need a native engine such as LibreOffice or Tesseract. They belong in the Electron build.</p></section>
+</main></div>
+<script>
+const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+const $=id=>document.getElementById(id);
+const st={files:[],act:null,view:'home',cat:'all',pre:null,hist:[],recent:[],qual:85};
+const NAV=[['home','Home'],['convert','Convert'],['pdf','PDF Tools'],['img','Images'],['batch','Batch'],['hist','Recent Files'],['set','Settings']];
+const kind=f=>{const n=f.name.toLowerCase(),t=f.type;if(t.startsWith('image/')||/\.(png|jpe?g|webp|bmp|gif|svg)$/.test(n))return'img';if(/pdf$/.test(t)||n.endsWith('.pdf'))return'pdf';if(n.endsWith('.zip'))return'zip';if(/\.(txt|md)$/.test(n)||t==='text/plain')return'txt';return'other'};
+const base=n=>n.replace(/\.[^.]+$/,'');
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const bytes=f=>f.arrayBuffer();
+async function bmp(f){if(f.type==='image/svg+xml'||f.name.endsWith('.svg')){const u=URL.createObjectURL(f);const i=new Image();i.src=u;await i.decode();return i}return createImageBitmap(f)}
+function cv(img,fill,fn){const c=document.createElement('canvas');c.width=img.width||img.naturalWidth||800;c.height=img.height||img.naturalHeight||600;const x=c.getContext('2d');if(fill){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);if(fn)fn(c,x);return c}
+const blob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+const q=()=>st.qual/100;
+const imgConv=(mime,ext,fill)=>async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){const c=cv(await bmp(fs[i]),fill);out.push({name:base(fs[i].name)+'.'+ext,blob:await blob(c,mime,q())});p((i+1)/fs.length)}return out};
+const pdfBlob=async d=>new Blob([await d.save()],{type:'application/pdf'});
+const ACTS=[
+{id:'png',l:'PNG',cat:'img',k:'img',run:imgConv('image/png','png',false)},
+{id:'jpg',l:'JPG',cat:'img',k:'img',run:imgConv('image/jpeg','jpg',true)},
+{id:'webp',l:'WEBP',cat:'img',k:'img',run:imgConv('image/webp','webp',false)},
+{id:'i2p',l:'PDF (all images in one file)',cat:'convert',k:'img',run:async(fs,o,p)=>{const d=await PDFDocument.create();for(let i=0;i<fs.length;i++){const c=cv(await bmp(fs[i]),true);const im=await d.embedJpg(await (await blob(c,'image/jpeg',.92)).arrayBuffer());const pg=d.addPage([im.width,im.height]);pg.drawImage(im,{x:0,y:0,width:im.width,height:im.height});p((i+1)/fs.length)}return[{name:fs.length>1?'combined.pdf':base(fs[0].name)+'.pdf',blob:await pdfBlob(d)}]}},
+{id:'gray',l:'Grayscale',cat:'img',k:'img',run:async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){const c=cv(await bmp(fs[i]),false,(c,x)=>{const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let j=0;j<a.length;j+=4){const g=.299*a[j]+.587*a[j+1]+.114*a[j+2];a[j]=a[j+1]=a[j+2]=g}x.putImageData(d,0,0)});out.push({name:base(fs[i].name)+'-gray.png',blob:await blob(c,'image/png')});p((i+1)/fs.length)}return out}},
+{id:'rs',l:'Resize',cat:'img',k:'img',opt:['New size in percent','50'],run:async(fs,o,p)=>{const s=Math.min(400,Math.max(1,+o||50))/100,out=[];for(let i=0;i<fs.length;i++){const im=await bmp(fs[i]);const c=document.createElement('canvas');c.width=Math.max(1,Math.round((im.width||im.naturalWidth)*s));c.height=Math.max(1,Math.round((im.height||im.naturalHeight)*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);out.push({name:base(fs[i].name)+'-'+Math.round(s*100)+'pct.png',blob:await blob(c,'image/png')});p((i+1)/fs.length)}return out}},
+{id:'cmp',l:'Compress image',cat:'img',k:'img',run:async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){out.push({name:base(fs[i].name)+'-small.jpg',blob:await blob(cv(await bmp(fs[i]),true),'image/jpeg',Math.min(.7,q()))});p((i+1)/fs.length)}return out}},
+{id:'mrg',l:'Merge PDFs',cat:'pdf',k:'pdf',min:2,run:async(fs,o,p)=>{const d=await PDFDocument.create();for(let i=0;i<fs.length;i++){const s=await PDFDocument.load(await bytes(fs[i]),{ignoreEncryption:true});(await d.copyPages(s,s.getPageIndices())).forEach(x=>d.addPage(x));p((i+1)/fs.length)}return[{name:'merged.pdf',blob:await pdfBlob(d)}]}},
+{id:'spl',l:'Split into pages',cat:'pdf',k:'pdf',run:async(fs,o,p)=>{const out=[];for(const f of fs){const s=await PDFDocument.load(await bytes(f),{ignoreEncryption:true});const n=s.getPageCount();for(let i=0;i<n;i++){const d=await PDFDocument.create();d.addPage((await d.copyPages(s,[i]))[0]);out.push({name:base(f.name)+'-p'+(i+1)+'.pdf',blob:await pdfBlob(d)});p((i+1)/n);await tick()}}return out}},
+{id:'rot',l:'Rotate 90°',cat:'pdf',k:'pdf',run:async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){const d=await PDFDocument.load(await bytes(fs[i]),{ignoreEncryption:true});d.getPages().forEach(g=>g.setRotation(degrees((g.getRotation().angle+90)%360)));out.push({name:base(fs[i].name)+'-rotated.pdf',blob:await pdfBlob(d)});p((i+1)/fs.length)}return out}},
+{id:'wm',l:'Add watermark',cat:'pdf',k:'pdf',opt:['Watermark text','CONFIDENTIAL'],run:async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){const d=await PDFDocument.load(await bytes(fs[i]),{ignoreEncryption:true});const f=await d.embedFont(StandardFonts.HelveticaBold);d.getPages().forEach(g=>{const{width:w,height:h}=g.getSize(),sz=Math.min(w,h)/9;g.drawText(o||'DRAFT',{x:w*.18,y:h*.3,size:sz,font:f,color:rgb(.6,.6,.6),opacity:.3,rotate:degrees(40)})});out.push({name:base(fs[i].name)+'-watermarked.pdf',blob:await pdfBlob(d)});p((i+1)/fs.length)}return out}},
+{id:'t2p',l:'PDF',cat:'convert',k:'txt',run:async(fs,o,p)=>{const out=[];for(let i=0;i<fs.length;i++){const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),W=595,H=842,M=50,S=11;let pg=d.addPage([W,H]),y=H-M;const txt=(await fs[i].text()).replace(/[^\x09\x0a\x20-\x7e\xa0-\xff]/g,'?');for(const raw of txt.split('\n')){let line='';const ws=raw.replace(/\t/g,'    ').split(' ');const flush=l=>{if(y<M){pg=d.addPage([W,H]);y=H-M}pg.drawText(l,{x:M,y,size:S,font:f});y-=S*1.5};for(const w of ws){const t=line?line+' '+w:w;if(f.widthOfTextAtSize(t,S)>W-2*M&&line){flush(line);line=w}else line=t}flush(line)}out.push({name:base(fs[i].name)+'.pdf',blob:await pdfBlob(d)});p((i+1)/fs.length)}return out}},
+{id:'zip',l:'ZIP archive',cat:'convert',k:'any',run:async(fs,o,p)=>{const z=new JSZip();fs.forEach(f=>z.file(f.name,f));return[{name:'archive.zip',blob:await z.generateAsync({type:'blob',compression:'DEFLATE'},m=>p(m.percent/100)),raw:true}]}},
+{id:'cmpf',l:'Compress files (smallest ZIP)',cat:'convert',k:'any',run:async(fs,o,p)=>{const z=new JSZip();fs.forEach(f=>z.file(f.name,f));const b=await z.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:9}},m=>p(m.percent/100));const t=fs.reduce((s,f)=>s+f.size,0);return[{name:'compressed.zip',blob:b,note:'Saved '+Math.max(0,Math.round((1-b.size/t)*100))+'% ('+kb(t)+' to '+kb(b.size)+').'}]}},
+{id:'unz',l:'Extract ZIP',cat:'convert',k:'zip',run:async(fs,o,p)=>{const out=[];for(const f of fs){const z=await JSZip.loadAsync(f);const es=Object.values(z.files).filter(e=>!e.dir);for(let i=0;i<es.length;i++){out.push({name:es[i].name.split('/').pop(),blob:await es[i].async('blob')});p((i+1)/es.length)}}return out}}
+];
+const QUICK=['png','jpg','i2p','mrg','cmpf','zip','cmp'];
+function fits(a,fs){if(!fs.length)return false;const ks=fs.map(kind);if(a.k==='any')return true;if(!ks.every(k=>k===a.k))return false;return fs.length>=(a.min||1)}
+function nav(){$('nav').innerHTML='';NAV.forEach(([id,l])=>{const b=document.createElement('button');b.textContent=l;b.className=(st.view===id||(st.view==='home'&&st.cat===id))?'on':'';b.onclick=()=>go(id);$('nav').appendChild(b)})}
+function go(id){const ct=['convert','pdf','img','batch'];if(ct.includes(id)){st.view='home';st.cat=id}else if(id==='home'){st.view='home';st.cat='all'}else st.view=id==='hist'?'hist':'set';
+$('v-home').classList.toggle('hide',st.view!=='home');$('v-hist').classList.toggle('hide',st.view!=='hist');$('v-set').classList.toggle('hide',st.view!=='set');
+const T={all:['Convert anything, privately','Files never leave your device. Drop them in and pick an output.'],convert:['Convert','Documents, images and archives.'],pdf:['PDF tools','Merge, split, rotate and watermark.'],img:['Image tools','Convert, resize, compress and grayscale.'],batch:['Batch convert','Drop many files at once. They run as one queue.']}[st.cat]||[];
+if(T[0]){$('title').textContent=T[0];$('subt').textContent=T[1]}renderQuick();nav();renderHist()}
+function renderQuick(){$('qc').innerHTML='';const s=$('q').value.toLowerCase();ACTS.filter(a=>(st.cat==='all'||st.cat==='batch'||a.cat===st.cat)&&(!s||(a.l+a.id+a.cat).toLowerCase().includes(s))).forEach(a=>{if(!s&&!QUICK.includes(a.id)&&st.cat==='all')return;const b=document.createElement('button');b.className='chip';b.textContent=({png:'To PNG',jpg:'To JPG',webp:'To WEBP',i2p:'Images to PDF',gray:'Grayscale',rs:'Resize',cmp:'Compress image',mrg:'Merge PDFs',spl:'Split PDF',rot:'Rotate PDF',wm:'Watermark PDF',t2p:'Text to PDF',zip:'Create ZIP',unz:'Extract ZIP',cmpf:'Compress files'})[a.id];b.onclick=()=>{st.pre=a.id;$('pick').click()};$('qc').appendChild(b)});if(!$('qc').children.length)$('qc').innerHTML='<span class="empty">No matching conversions.</span>'}
+function setFiles(fs){st.files=[...fs];st.act=null;$('result').innerHTML='';$('msg').textContent='';$('msg').className='msg';$('prog').classList.add('hide');if(!st.files.length)return;
+st.files.forEach(f=>{st.recent=[f.name,...st.recent.filter(n=>n!==f.name)].slice(0,6)});renderRecent();
+$('work').classList.remove('hide');const box=$('files');box.innerHTML='';
+st.files.slice(0,8).forEach(f=>{const r=document.createElement('div');r.className='file';const l=document.createElement('div');if(kind(f)==='img'&&!f.name.endsWith('.svg')||f.name.endsWith('.svg')){const im=document.createElement('img');im.alt='';im.src=URL.createObjectURL(f);l.appendChild(im)}const e=document.createElement('em');e.textContent=f.name;l.appendChild(e);const s=document.createElement('small');s.textContent=kb(f.size);r.append(l,s);box.appendChild(r)});
+if(st.files.length>8){const m=document.createElement('div');m.className='empty';m.textContent='and '+(st.files.length-8)+' more';box.appendChild(m)}
+const av=ACTS.filter(a=>fits(a,st.files));$('acts').innerHTML='';
+if(!av.length){$('acts').innerHTML='<span class="empty">No conversion available for this mix of files. Try one type at a time (PDF with PDF, images with images).</span>'}
+av.forEach(a=>{const b=document.createElement('button');b.className='chip';b.textContent=a.l;b.onclick=()=>pick(a.id);$('acts').appendChild(b)});
+const want=st.pre&&av.find(a=>a.id===st.pre);st.pre=null;if(want)pick(want.id);else if(av.length===1)pick(av[0].id);else{$('go').disabled=true;$('optw').classList.add('hide')}
+$('work').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function pick(id){st.act=id;const a=ACTS.find(x=>x.id===id);[...$('acts').children].forEach(c=>c.classList.toggle('on',c.textContent===a.l));$('go').disabled=false;$('optw').classList.toggle('hide',!a.opt);if(a.opt){$('optl').textContent=a.opt[0];$('opt').value=a.opt[1]}}
+function dl(b,n){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+let cancel=false;
+$('go').onclick=async()=>{const a=ACTS.find(x=>x.id===st.act);if(!a)return;cancel=false;const g=$('go');g.disabled=true;g.textContent='Converting…';$('prog').classList.remove('hide');$('msg').textContent='';$('result').innerHTML='';
+const p=v=>{$('barfill').style.width=Math.round(v*100)+'%';$('plabel').textContent=Math.round(v*100)+'%'};p(0.02);
+try{await tick();const out=await a.run(st.files,$('opt').value,p);p(1);if(!out.length)throw new Error('Nothing was produced. Check that the file is valid.');
+let b,n;if(out.length===1){b=out[0].blob;n=out[0].name}else{const z=new JSZip();out.forEach(o=>z.file(o.name,o.blob));b=await z.generateAsync({type:'blob'});n='converted-files.zip'}
+$('msg').className='msg ok';$('msg').innerHTML='<span class="tick">✓</span>';$('msg').append('Done. '+n+' ('+kb(b.size)+') is ready.'+(out[0].note?' '+out[0].note:''));
+const r=$('result');const d=document.createElement('button');d.className='btn ghost';d.textContent='Download again';d.onclick=()=>dl(b,n);const c=document.createElement('button');c.className='btn ghost';c.textContent='Copy file name';c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(n).catch(()=>{});r.append(d,c);
+dl(b,n);st.hist.unshift({f:st.files.map(f=>f.name).join(', ').slice(0,60),a:a.l,t:new Date().toLocaleTimeString()});st.hist=st.hist.slice(0,50);try{localStorage.setItem('ufc-h',JSON.stringify(st.hist))}catch(e){}renderHist()}
+catch(e){$('msg').className='msg bad';$('msg').textContent='Could not convert: '+(e.message||'unknown error')+' Check the file and try again.';const rb=document.createElement('button');rb.className='btn ghost';rb.style.marginTop='10px';rb.textContent='Retry';rb.onclick=()=>$('go').click();$('result').appendChild(rb)}
+g.disabled=false;g.textContent='Convert'};
+function renderRecent(){const r=$('recent');if(!st.recent.length){r.className='empty';r.textContent='Nothing yet. Drop a file to begin.';return}r.className='chips';r.innerHTML='';st.recent.forEach(n=>{const s=document.createElement('span');s.className='chip';s.textContent=n;r.appendChild(s)})}
+function renderHist(){const t=$('hist');t.innerHTML='';st.hist.forEach(h=>{const tr=document.createElement('tr');[h.f,h.a,h.t].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});t.appendChild(tr)});$('histe').classList.toggle('hide',!!st.hist.length)}
+const dz=$('drop');dz.onclick=()=>$('pick').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pick').click()}};
+['dragenter','dragover'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>setFiles(e.dataTransfer.files));
+$('pick').onchange=e=>{setFiles(e.target.files);e.target.value=''};
+$('q').oninput=renderQuick;
+function theme(){const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('ufc-t',r.dataset.theme)}catch(e){}}
+$('theme').onclick=theme;$('theme2').onclick=theme;
+$('qual').oninput=e=>{st.qual=+e.target.value;$('qv').textContent=st.qual;try{localStorage.setItem('ufc-q',st.qual)}catch(x){}};
+$('clr').onclick=()=>{st.hist=[];try{localStorage.removeItem('ufc-h')}catch(e){}renderHist()};
+try{const t=localStorage.getItem('ufc-t');if(t)document.documentElement.dataset.theme=t;const h=JSON.parse(localStorage.getItem('ufc-h')||'[]');if(Array.isArray(h))st.hist=h;const qq=+localStorage.getItem('ufc-q');if(qq>=30&&qq<=100){st.qual=qq;$('qual').value=qq;$('qv').textContent=qq}}catch(e){}
+go('home');
+</script>
+</body>
+</html>
